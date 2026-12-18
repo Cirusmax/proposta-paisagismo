@@ -1,4 +1,4 @@
-import { renderContract } from './documento.mjs';
+import { renderContract } from './documento.mjs?v=2';
 
 const plans = JSON.parse(document.getElementById('contract-plans').textContent);
 const opener = document.querySelector('[data-contract-open]');

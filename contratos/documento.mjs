@@ -65,30 +65,45 @@ export function contractRows(plan, values = {}) {
       'As partes elegem o foro da comarca de São João del-Rei/MG, local de cumprimento das obrigações deste contrato, para controvérsias relativas ao instrumento, ressalvadas as competências legais inderrogáveis.',
     ]],
   ];
+  const client = values.client
+    ? [{
+      type: 'party',
+      text: 'CONTRATANTE: ' + values.client + ', CNPJ nº ' + field(values.cnpj) + ', com sede em ' + field(values.clientAddress) + ', neste ato representada por ' + field(values.representative) + ', na qualidade de ' + field(values.role) + '.',
+    }]
+    : [
+      { type: 'field', text: 'CONTRATANTE:', label: 'Razão social' },
+      { type: 'field', label: 'CNPJ' },
+      { type: 'field', label: 'Endereço da empresa' },
+      { type: 'field', label: 'Nome completo do representante' },
+      { type: 'field', label: 'Cargo ou poderes de representação' },
+    ];
   return [
     { type: 'title', text: 'CONTRATO DE PRESTAÇÃO DE SERVIÇOS E HONORÁRIOS ADVOCATÍCIOS' },
-    { type: 'party', text: 'CONTRATANTE. ' + field(values.client) + ', CNPJ nº ' + field(values.cnpj) + ', com sede em ' + field(values.clientAddress) + ', neste ato representada por ' + field(values.representative) + ', na qualidade de ' + field(values.role) + '.' },
-    { type: 'party', text: 'CONTRATADO. Giovanni Antonio de Almeida Junior, advogado, OAB/MG nº 243.122, com endereço profissional em ' + field(values.officeAddress) + '.' },
+    ...client,
+    { type: 'party', text: 'CONTRATADO: Giovanni Antonio de Almeida Junior, advogado, OAB/MG nº 243.122, com endereço profissional em ' + field(values.officeAddress) + '.' },
     ...sections.flatMap(([number, title, paragraphs]) => [
       { type: 'heading', text: 'CLÁUSULA ' + number + ' - ' + title },
       ...paragraphs.map(text => ({ type: 'paragraph', text })),
     ]),
     { type: 'closing', text: 'As partes firmam este contrato em vias de igual teor ou por assinatura eletrônica.', date: (values.city || 'São João del-Rei/MG') + ', ' + formatDate(values.signed) + '.', signatures: [
-      'CONTRATANTE - ' + field(values.client),
-      'CONTRATADO - Giovanni Antonio de Almeida Junior | OAB/MG 243.122',
+      { role: 'CONTRATANTE', names: [values.client, values.representative].filter(Boolean) },
+      { role: 'CONTRATADO', names: ['Giovanni Antonio de Almeida Junior | OAB/MG 243.122'] },
     ] },
   ];
 }
 
-// Reuses the finance console's A4 margins, Questrial typography, and office branding.
+// PDF layout of createOfficePdf in the finance console.
 export function renderContract(jsPDF, { logo, font }, plan, values = {}) {
   const doc = new jsPDF({ format: 'a4', unit: 'mm', compress: true });
   doc.addFileToVFS('Questrial-Regular.ttf', font);
   doc.addFont('Questrial-Regular.ttf', 'Questrial', 'normal');
   doc.setFont('Questrial', 'normal');
   doc.setProperties({ title: 'Contrato de honorários advocatícios - ' + plan.name, author: 'Almeida Advocacia' });
-  const left = 22, width = 166, bottom = 271, line = 4.75;
-  const ink = [28, 43, 65], soft = [91, 100, 114], accent = [72, 93, 147], rule = [226, 226, 224];
+  const left = 22, width = 166, bottom = 267, line = 5.2;
+  const ink = [28, 43, 65], soft = [91, 100, 114], accent = [120, 138, 189], rule = [226, 226, 224];
+  const subtitle = 'Contrato de honorários advocatícios';
+  const signatureInset = 16;
+  const signatureWidth = width - 2 * signatureInset;
   let y;
   function header(first) {
     doc.setFillColor(...ink);
@@ -99,10 +114,10 @@ export function renderContract(jsPDF, { logo, font }, plan, values = {}) {
     doc.text('Almeida Advocacia', 46, 25);
     doc.setTextColor(...soft);
     doc.setFontSize(10);
-    doc.text(plan.name + (first ? '' : ' | Continuação'), 46, 32);
+    doc.text(subtitle + (first ? '' : ' | Continuação'), 46, 32);
     doc.setDrawColor(...rule);
     doc.line(22, 43, 188, 43);
-    y = first ? 56 : 52;
+    y = first ? 59 : 54;
   }
   function nextPage() {
     const size = doc.getFontSize();
@@ -112,46 +127,86 @@ export function renderContract(jsPDF, { logo, font }, plan, values = {}) {
     doc.setFontSize(size);
     doc.setTextColor(color);
   }
+  function paragraph(lines, justify = false) {
+    for (const [index, text] of lines.entries()) {
+      if (y > bottom || (lines.length - index === 2 && y + line > bottom)) nextPage();
+      const words = text.trim().split(/\s+/);
+      if (justify && index < lines.length - 1 && words.length > 1) {
+        const letters = words.reduce((sum, word) => sum + doc.getTextWidth(word), 0);
+        const spacing = (width - letters) / (words.length - 1);
+        let x = left;
+        // Explicit word spacing keeps both margins aligned when a paragraph crosses pages.
+        for (const word of words) {
+          doc.text(word, x, y);
+          x += doc.getTextWidth(word) + spacing;
+        }
+      } else {
+        doc.text(text, left, y);
+      }
+      y += line;
+    }
+  }
   header(true);
   for (const row of contractRows(plan, values)) {
     doc.setFontSize(row.type === 'title' ? 21 : 11);
     doc.setTextColor(...(row.type === 'heading' ? accent : ink));
+    if (row.type === 'field') {
+      if (row.text) {
+        doc.text(row.text, left, y);
+        y += 8;
+      }
+      doc.text(row.label, left, y);
+      doc.setDrawColor(...rule);
+      doc.line(left + doc.getTextWidth(row.label) + 3, y + .4, left + width, y + .4);
+      y += 8;
+      continue;
+    }
     const lines = doc.splitTextToSize(row.text, width);
     if (row.type === 'title') {
       for (const text of lines) {
         doc.text(text, left, y);
-        y += 8.8;
+        y += 9;
       }
-      y += 6;
+      y += 10;
     } else if (row.type === 'closing') {
       doc.setFontSize(9);
-      const labels = row.signatures.map(text => doc.splitTextToSize(text, width - 26));
-      const signatureHeight = labels.reduce((total, label) => total + 17 + label.length * 4, 0);
+      const blocks = row.signatures.map(({ role, names }) => ({
+        role,
+        names: names.flatMap(name => doc.splitTextToSize(name, signatureWidth)),
+      }));
+      const signatureHeight = blocks.reduce((total, block) =>
+        total + 13 + 6 + 4 + 5 + (block.names.length || 2) * 4, 0);
       doc.setFontSize(11);
       const dateLines = doc.splitTextToSize(row.date, width);
-      if (y + (lines.length + dateLines.length) * line + signatureHeight + 6 > bottom) nextPage();
-      for (const text of [...lines, ...dateLines]) {
-        doc.text(text, left, y);
-        y += line;
-      }
-      y += 4;
+      if (y + (lines.length + dateLines.length) * line + signatureHeight + 3.2 > bottom) nextPage();
+      paragraph(lines, true);
+      paragraph(dateLines);
+      y += 3.2;
       doc.setFontSize(9);
       doc.setDrawColor(...accent);
-      for (const label of labels) {
-        y += 11;
-        doc.line(left + 13, y, left + width - 13, y);
+      for (const block of blocks) {
+        y += 13;
+        doc.line(left + signatureInset, y, left + width - signatureInset, y);
         y += 6;
-        doc.text(label, 105, y, { align: 'center' });
-        y += label.length * 4;
+        doc.text(block.role, 105, y, { align: 'center' });
+        y += 4;
+        if (block.names.length) {
+          for (const name of block.names) {
+            doc.text(name, 105, y, { align: 'center' });
+            y += 4;
+          }
+        } else {
+          doc.text('Nome do representante:', left + signatureInset, y + 2);
+          doc.line(left + signatureInset + 34, y + 2.5, left + width - signatureInset, y + 2.5);
+          y += 8;
+        }
+        y += 5;
       }
     } else {
       const reserve = row.type === 'heading' ? 2 * line : 0;
-      if (y + lines.length * line + reserve > bottom) nextPage();
-      for (const text of lines) {
-        doc.text(text, left, y);
-        y += line;
-      }
-      y += row.type === 'party' ? 4.2 : 2.2;
+      if ((row.type === 'heading' || row.type === 'party') && y + lines.length * line + reserve > bottom) nextPage();
+      paragraph(lines, row.type !== 'heading');
+      y += row.type === 'party' ? 7 : 3.2;
     }
   }
   const pages = doc.getNumberOfPages();
@@ -161,7 +216,7 @@ export function renderContract(jsPDF, { logo, font }, plan, values = {}) {
     doc.setTextColor(...soft);
     doc.setDrawColor(...rule);
     doc.line(22, 279, 188, 279);
-    doc.text('Almeida Advocacia | Contrato de honorários advocatícios', left, 286);
+    doc.text('Almeida Advocacia | ' + subtitle, left, 286);
     doc.text(page + ' / ' + pages, 188, 286, { align: 'right' });
   }
   return doc;
