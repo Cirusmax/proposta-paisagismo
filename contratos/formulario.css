@@ -30,8 +30,8 @@
   gap: 12px 14px;
 }
 .contract-wide { grid-column: 1 / -1; }
-.contract-fields label { display: grid; gap: 4px; font-size: .95rem; }
-.contract-fields input, .contract-fields select {
+.contract-fields label, .contract-customer label { display: grid; gap: 4px; font-size: .95rem; }
+.contract-fields input, .contract-fields select, .contract-customer select {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -41,6 +41,29 @@
   background: #fff;
   color: var(--navy);
   font: 1rem Questrial, Arial, sans-serif;
+}
+.contract-customer {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.contract-client-summary {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.contract-customer-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px; }
+.contract-customer-actions button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .contract-price-note { margin-top: 14px; color: var(--muted); font-size: .93rem; }
 .contract-status { margin-top: 12px; color: var(--navy); }
