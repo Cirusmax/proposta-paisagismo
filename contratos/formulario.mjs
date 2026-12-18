@@ -1,6 +1,7 @@
-import { renderContract } from './documento.mjs?v=3';
+import { OFFICE_ADDRESS, renderContract } from './documento.mjs?v=4';
 
 const plans = JSON.parse(document.getElementById('contract-plans').textContent);
+const coverage = JSON.parse(document.getElementById('contract-coverage')?.textContent ?? '[]');
 const opener = document.querySelector('[data-contract-open]');
 const assetsUrl = new URL('.', import.meta.url);
 let selectedPlan;
@@ -95,7 +96,7 @@ function createDialog() {
         ${field('representative', 'Representante da empresa', 'maxlength="120"')}
         ${field('role', 'Cargo ou poderes de representação', 'maxlength="80" placeholder="Ex.: sócio-administrador"', true)}
         ${field('clientAddress', 'Endereço da empresa', 'maxlength="240" placeholder="Logradouro, número, município/UF e CEP"', true)}
-        ${field('officeAddress', 'Endereço profissional do advogado', 'maxlength="240"', true)}
+        ${field('officeAddress', 'Endereço profissional do advogado', 'maxlength="240" value="' + OFFICE_ADDRESS + '"', true)}
         ${field('city', 'Município/UF da assinatura', 'maxlength="100" value="São João del-Rei/MG"', true)}
         ${field('signed', 'Data da assinatura', 'type="date"')}
         ${field('start', 'Início previsto', 'type="date"')}
@@ -166,7 +167,7 @@ async function prepareDownload(event) {
   try {
     const [jsPDF, font, logo] = await getAssets();
     if (!formDialog.open || request !== generation) return;
-    const doc = renderContract(jsPDF, { font, logo }, plan, values);
+    const doc = renderContract(jsPDF, { font, logo }, plan, values, coverage);
     pdfUrl = URL.createObjectURL(doc.output('blob'));
     const link = form.querySelector('.contract-download');
     link.href = pdfUrl;

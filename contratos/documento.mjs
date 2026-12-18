@@ -6,6 +6,7 @@ const calendarDate = value => new Date(value + 'T12:00:00Z');
 const formatDate = value => value ? dateFormatter.format(calendarDate(value)) : '____/____/________';
 const blank = '________________________________';
 const field = value => value || blank;
+export const OFFICE_ADDRESS = 'Avenida Josué de Queiroz, nº 915, Matosinhos, São João del-Rei/MG';
 
 function annualScope(plan) {
   const writing = plan.drafts
@@ -84,9 +85,10 @@ export function contractRows(plan, values = {}) {
   return [
     { type: 'title', text: 'CONTRATO DE PRESTAÇÃO DE SERVIÇOS E HONORÁRIOS ADVOCATÍCIOS' },
     ...client,
-    { type: 'party', text: 'CONTRATADO: Giovanni Antonio de Almeida Junior, advogado, OAB/MG nº 243.122, com endereço profissional em ' + field(values.officeAddress) + '.' },
+    { type: 'party', text: 'CONTRATADO: Giovanni Antonio de Almeida Junior, advogado, OAB/MG nº 243.122, com endereço profissional em ' + (values.officeAddress || OFFICE_ADDRESS) + '.' },
     ...sections.flatMap(([number, title, paragraphs]) => [
       { type: 'heading', text: 'CLÁUSULA ' + number + ' - ' + title },
+      ...(number === 'SEGUNDA' ? [{ type: 'coverage' }] : []),
       ...paragraphs.map(text => ({ type: 'paragraph', text })),
     ]),
     { type: 'closing', text: 'As partes firmam este contrato em vias de igual teor ou por assinatura eletrônica.', date: (values.city || 'São João del-Rei/MG') + ', ' + formatDate(values.signed) + '.', signatures: [
@@ -97,7 +99,7 @@ export function contractRows(plan, values = {}) {
 }
 
 // PDF layout of createOfficePdf in the finance console.
-export function renderContract(jsPDF, { logo, font }, plan, values = {}) {
+export function renderContract(jsPDF, { logo, font }, plan, values = {}, coverage = []) {
   const doc = new jsPDF({ format: 'a4', unit: 'mm', compress: true });
   doc.addFileToVFS('Questrial-Regular.ttf', font);
   doc.addFont('Questrial-Regular.ttf', 'Questrial', 'normal');
@@ -150,6 +152,61 @@ export function renderContract(jsPDF, { logo, font }, plan, values = {}) {
       y += line;
     }
   }
+  function coverageTable(group) {
+    const isAnnual = Boolean(plan.months);
+    const widths = isAnnual ? [44, 40, 40, 42] : [50, 116];
+    const selected = isAnnual
+      ? group.columns.findIndex(column => 'Plano ' + column === plan.name)
+      : 1;
+    const pad = 2.5, rowLine = 4;
+    doc.setFontSize(9.5);
+    const wrap = cells => cells.map((cell, index) => doc.splitTextToSize(cell, widths[index] - 2 * pad));
+    const rowHeight = cells => Math.max(...cells.map(cell => cell.length)) * rowLine + 2 * pad;
+    const headers = wrap(group.columns.map((column, index) =>
+      isAnnual && index === selected ? column + ' (contratado)' : column));
+    const rows = group.rows.map(wrap);
+    const headerHeight = rowHeight(headers);
+    function drawRow(cells, top, height, isHeader) {
+      let x = left;
+      for (const [index, cell] of cells.entries()) {
+        const active = index === selected;
+        doc.setFillColor(...(isHeader ? (active ? ink : soft) : (active ? [231, 234, 245] : [255, 255, 255])));
+        doc.setDrawColor(...rule);
+        doc.rect(x, top, widths[index], height, 'FD');
+        doc.setTextColor(...(isHeader ? [255, 255, 255] : ink));
+        for (const [offset, text] of cell.entries()) {
+          doc.text(text, x + pad, top + pad + 2.9 + offset * rowLine);
+        }
+        x += widths[index];
+      }
+    }
+    function drawTitle(continued) {
+      doc.setFontSize(10);
+      doc.setTextColor(...accent);
+      doc.text(group.title + (continued ? ' | Continuação' : ''), left, y);
+      y += 3.2;
+      doc.setFontSize(9.5);
+      drawRow(headers, y, headerHeight, true);
+      y += headerHeight;
+    }
+    const height = rows.reduce((total, cells) => total + rowHeight(cells), headerHeight + 4);
+    if (y + height > bottom && height <= bottom - 54) nextPage();
+    drawTitle(false);
+    for (const cells of rows) {
+      const cellHeight = rowHeight(cells);
+      if (y + cellHeight > bottom) {
+        nextPage();
+        drawTitle(true);
+      }
+      drawRow(cells, y, cellHeight, false);
+      y += cellHeight;
+    }
+    doc.setFontSize(9);
+    doc.setTextColor(...soft);
+    y += 5;
+    paragraph(doc.splitTextToSize(group.caption, width));
+    y += 3.2;
+  }
   header(true);
   for (const row of contractRows(plan, values)) {
     doc.setFontSize(row.type === 'title' ? 21 : 11);
@@ -163,6 +220,16 @@ export function renderContract(jsPDF, { logo, font }, plan, values = {}) {
       doc.setDrawColor(...rule);
       doc.line(left + doc.getTextWidth(row.label) + 3, y + .4, left + width, y + .4);
       y += 8;
+      continue;
+    }
+    if (row.type === 'coverage') {
+      if (!coverage.length) continue;
+      const summary = plan.months
+        ? 'Quadro de serviços. A coluna destacada (' + plan.name + ') identifica a cobertura contratada. As condições desta cláusula complementam o quadro.'
+        : 'Quadro de serviços e entregas do projeto. As condições desta cláusula complementam o quadro.';
+      paragraph(doc.splitTextToSize(summary, width), true);
+      y += 3.2;
+      for (const group of coverage) coverageTable(group);
       continue;
     }
     const lines = doc.splitTextToSize(row.text, width);
