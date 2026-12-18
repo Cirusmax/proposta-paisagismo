@@ -56,6 +56,10 @@ export function contractRows(plan, values = {}) {
       annual
         ? 'O contrato tem prazo inicial de 12 meses. Em caso de término antecipado, a parte que o solicitar comunicará a outra por escrito. Permanecem devidos valores vencidos, honorários proporcionais ao trabalho realizado e despesas comprovadas. Quando legalmente devido, o êxito posterior será apurado na proporção da atuação prestada nas demandas abrangidas.'
         : 'A Contratante pode encerrar o projeto antes do prazo mediante comunicação escrita, sem multa de fidelidade. As partes apurarão os honorários proporcionais ao trabalho prestado e as despesas comprovadas, com acerto de eventual saldo pago ou devido.',
+      ...(annual ? [
+        'Se a Contratante encerrar a assessoria por iniciativa própria e sem justa causa antes do fim do prazo inicial de 12 meses, as partes estipulam multa compensatória de 20% sobre os honorários fixos vincendos correspondentes ao período restante, nos limites em que a cobrança for legalmente admitida.',
+        'A multa fica afastada quando o encerramento decorrer de revogação ou renúncia de mandato, de descumprimento do contrato pelo Contratado ou de comum acordo entre as partes. O pagamento da multa não é condição para o encerramento da assessoria.',
+      ] : []),
       'O encerramento será acompanhado da devolução ou disponibilização dos documentos e da comunicação dos prazos conhecidos que exijam providência. Eventual revogação ou renúncia de mandato observará os deveres profissionais e os prazos legais aplicáveis.',
     ]],
     ['SÉTIMA', 'DO CASO FORTUITO OU DA FORÇA MAIOR', [
